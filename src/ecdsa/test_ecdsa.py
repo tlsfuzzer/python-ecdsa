@@ -90,6 +90,19 @@ class TestP192FromX9_62(unittest.TestCase):
 
         assert pubk.verifies(self.msg, self.sig)
 
+    def _assert_rejects_sum_at_infinity(self, generator):
+        # with r = s = 1 and Q = -msg * G, u1 * G + u2 * Q is the point
+        # at infinity
+        n = generator.order()
+        pubk = Public_key(generator, generator * (-self.msg % n))
+        assert not pubk.verifies(self.msg, Signature(1, 1))
+
+    def test_rejection_when_sum_is_point_at_infinity(self):
+        self._assert_rejects_sum_at_infinity(generator_192)
+
+    def test_rejection_when_sum_is_point_at_infinity_regular_point(self):
+        self._assert_rejects_sum_at_infinity(generator_192.to_affine())
+
 
 class TestPublicKey(unittest.TestCase):
     def test_equality_public_keys(self):
