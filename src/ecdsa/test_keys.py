@@ -998,6 +998,20 @@ def test_VerifyingKey_verify(
     assert vrf_mthd(sig, fun(vrf_data), sigdecode=decoder)
 
 
+def test_VerifyingKey_verify_rejects_sum_at_point_at_infinity():
+    # with r = s = 1 and Q = -e * G, u1 * G + u2 * Q is the point at
+    # infinity, which must be a BadSignatureError, not a TypeError
+    data = b"point at infinity during verify"
+    n = NIST256p.order
+    e = int(hashlib.sha256(data).hexdigest(), 16)
+    vk = VerifyingKey.from_public_point(
+        NIST256p.generator * (-e % n), curve=NIST256p, hashfunc=hashlib.sha256
+    )
+
+    with pytest.raises(BadSignatureError):
+        vk.verify(sigencode_der(1, 1, n), data, sigdecode=sigdecode_der)
+
+
 # test SigningKey.from_string()
 prv_key_bytes = (
     b"^\xc8B\x0b\xd6\xef\x92R\xa9B\xe9\x89\x04<\xa2"
