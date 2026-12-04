@@ -211,11 +211,15 @@ class Curve:
         curve, rest = der.remove_sequence(rest)
         base_bytes, rest = der.remove_octet_string(rest)
         order, rest = der.remove_integer(rest)
+        if order < 2:
+            raise der.UnexpectedDER("Invalid order of the base point")
         cofactor = None
         if rest:
             # the ASN.1 specification of ECParameters allows for future
             # extensions of the sequence, so ignore the remaining bytes
             cofactor, _ = der.remove_integer(rest)
+            if cofactor < 1:
+                raise der.UnexpectedDER("Invalid cofactor")
 
         # decode the ECParameters.fieldID sequence
         field_type, rest = der.remove_object(field_id)
@@ -256,6 +260,16 @@ class Curve:
         # one in preference, as it will have the OID and name associated
         for i in curves:
             if tmp_curve == i:
+                # Curve equality doesn't consider the order or cofactor,
+                # so check them here; the cofactor is optional
+                if order != i.order or cofactor not in (
+                    None,
+                    i.curve.cofactor(),
+                ):
+                    raise der.UnexpectedDER(
+                        "Order or cofactor don't match the parameters of "
+                        "{0}".format(i.name)
+                    )
                 return i
         return tmp_curve
 
