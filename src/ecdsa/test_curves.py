@@ -359,3 +359,57 @@ def test_curve_params_encode_decode_explicit_compressed(curve):
         ret = Curve.from_der(curve.to_der("explicit", "compressed"))
 
         assert curve == ret
+
+
+def _nist256p_explicit_params(order=NIST256p.order, cofactor=1):
+    curve_p = NIST256p.curve.p()
+    elements = [
+        der.encode_integer(1),
+        der.encode_sequence(
+            der.encode_oid(*PRIME_FIELD_OID), der.encode_integer(curve_p)
+        ),
+        der.encode_sequence(
+            der.encode_octet_string(
+                number_to_string(NIST256p.curve.a() % curve_p, curve_p)
+            ),
+            der.encode_octet_string(
+                number_to_string(NIST256p.curve.b() % curve_p, curve_p)
+            ),
+        ),
+        der.encode_octet_string(NIST256p.generator.to_bytes("uncompressed")),
+        der.encode_integer(order),
+    ]
+    if cofactor is not None:
+        elements.append(der.encode_integer(cofactor))
+    return der.encode_sequence(*elements)
+
+
+@pytest.mark.parametrize("cofactor", [1, None], ids=["cofactor=1", "none"])
+def test_explicit_params_matching_named_curve(cofactor):
+    ret = Curve.from_der(_nist256p_explicit_params(cofactor=cofactor))
+
+    assert ret is NIST256p
+
+
+@pytest.mark.parametrize(
+    "order,cofactor",
+    [
+        (0, 1),
+        (1, 1),
+        (NIST256p.order - 1, 1),
+        (NIST256p.order, 0),
+        (NIST256p.order, 2),
+        (NIST256p.order, NIST256p.order),
+    ],
+    ids=[
+        "order=0",
+        "order=1",
+        "order=n-1",
+        "cofactor=0",
+        "cofactor=2",
+        "cofactor=n",
+    ],
+)
+def test_explicit_params_with_wrong_order_or_cofactor(order, cofactor):
+    with pytest.raises(der.UnexpectedDER):
+        Curve.from_der(_nist256p_explicit_params(order, cofactor))
