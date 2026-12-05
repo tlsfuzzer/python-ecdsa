@@ -242,6 +242,14 @@ class TestRemoveBitstring(unittest.TestCase):
         with self.assertRaises(UnexpectedDER):
             remove_bitstring(b"\x03", None)
 
+    def test_length_longer_than_buffer(self):
+        with self.assertRaises(UnexpectedDER):
+            remove_bitstring(b"\x03\x05\x00\xff", None)
+
+    def test_length_without_body(self):
+        with self.assertRaises(UnexpectedDER):
+            remove_bitstring(b"\x03\x01", 0)
+
     def test_unexpected_number_of_unused_bits(self):
         with self.assertRaises(UnexpectedDER):
             remove_bitstring(b"\x03\x02\x00\xff", 1)
