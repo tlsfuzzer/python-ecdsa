@@ -30,6 +30,7 @@ from .ecdh import (
 )
 from .keys import SigningKey, VerifyingKey
 from .ellipticcurve import CurveEdTw
+from .errors import MalformedPointError
 
 
 if "--fast" in sys.argv:  # pragma: no cover
@@ -54,6 +55,24 @@ def test_ecdh_each(vcurve):
     secret1 = ecdh1.generate_sharedsecret_bytes()
     secret2 = ecdh2.generate_sharedsecret_bytes()
     assert secret1 == secret2
+
+
+@pytest.mark.parametrize(
+    "encoding", ["raw", "uncompressed", "compressed", "hybrid"]
+)
+def test_load_received_public_key_bytes_valid_encodings(encoding):
+    key = SigningKey.generate(NIST256p).verifying_key
+    data = key.to_string(encoding)
+    others = set(["raw", "uncompressed", "compressed", "hybrid"])
+    others.remove(encoding)
+
+    ecdh = ECDH(curve=NIST256p)
+    ecdh.load_received_public_key_bytes(data, valid_encodings=[encoding])
+    assert ecdh.public_key == key
+
+    ecdh = ECDH(curve=NIST256p)
+    with pytest.raises(MalformedPointError):
+        ecdh.load_received_public_key_bytes(data, valid_encodings=others)
 
 
 def test_ecdh_both_keys_present():
